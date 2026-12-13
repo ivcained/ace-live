@@ -492,6 +492,7 @@ function onMessage(m) {
       currentKey = m.key || currentKey;
       tuneDrone(currentKey);
       $('caption').innerHTML = '<b>writing:</b> ' + escapeHtml(m.caption);
+      if (m.lyrics) $('lyrics').textContent = m.lyrics;
       upsertRow(m.segment, 'writing', 1);
       break;
     }
@@ -568,6 +569,10 @@ function onState(m) {
   $('sKey').textContent = d.key;
   $('sBpm').textContent = `${d.bpm} bpm`;
   $('sSeg').textContent = `${Math.round(m.movement_seconds)} s`;
+  if (typeof m.vocals === 'boolean') {
+    $('vocalBtn').setAttribute('aria-pressed', String(m.vocals));
+    $('vocalState').textContent = m.vocals ? 'vocals on' : 'instrumental';
+  }
   $('sMode').textContent = m.playing ? (m.engine === 'ready' ? 'live' : 'waiting for engine') : 'stopped';
   $('playBtn').textContent = m.playing ? 'Stop' : 'Start';
   $('playBtn').classList.toggle('stop', m.playing);
@@ -632,6 +637,14 @@ $('lockBtn').onclick = () => {
   const on = $('lockBtn').getAttribute('aria-pressed') !== 'true';
   $('lockBtn').setAttribute('aria-pressed', String(on));
   send({ type: 'lock', value: on });
+};
+
+$('vocalBtn').onclick = () => {
+  const on = $('vocalBtn').getAttribute('aria-pressed') !== 'true';
+  $('vocalBtn').setAttribute('aria-pressed', String(on));
+  $('vocalState').textContent = on ? 'vocals on' : 'instrumental';
+  if (!on) $('lyrics').textContent = 'Instrumental. Turn Vocals back on for words.';
+  send({ type: 'vocals', value: on });
 };
 
 let textTimer = null;

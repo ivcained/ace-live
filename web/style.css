@@ -438,6 +438,30 @@ button, input { font: inherit; color: inherit; }
   line-height: 1.5;
   color: var(--dim);
 }
+
+.readout.words { margin-top: 12px; }
+.readout .label .hint {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--dim-2);
+  margin-left: 6px;
+  letter-spacing: 0.04em;
+}
+.lyrics {
+  font-size: 11.5px;
+  line-height: 1.62;
+  color: var(--ink);
+  white-space: pre-wrap;
+  max-height: 156px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.lyrics .tag {
+  color: var(--signal);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+}
 .note code {
   font-family: var(--mono);
   font-size: 10px;

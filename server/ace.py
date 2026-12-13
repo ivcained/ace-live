@@ -87,6 +87,7 @@ class Segment:
     key: str
     seed: int
     duration: float
+    lyrics: str = ""
     started: float = field(default_factory=time.time)
     status: str = "running"
     fetched_frames: int = 0
@@ -100,6 +101,7 @@ class Segment:
         return {
             "sid": self.sid,
             "caption": self.caption,
+            "lyrics": self.lyrics,
             "bpm": self.bpm,
             "key": self.key,
             "seed": self.seed,

@@ -15,6 +15,7 @@
     <div class="spacer"></div>
     <div class="transport">
       <button class="btn" id="lockBtn" aria-pressed="false">Lock pads</button>
+      <button class="btn" id="vocalBtn" aria-pressed="true" title="Sing lyrics or stay instrumental">Vocals</button>
       <button class="btn record" id="playBtn">Start</button>
     </div>
   </header>
@@ -47,6 +48,11 @@
       <div class="readout">
         <div class="label" style="margin-bottom:6px"><b>What the model is being told</b></div>
         <div class="txt" id="caption">Nothing yet. Press Start.</div>
+      </div>
+
+      <div class="readout words" id="wordsHost">
+        <div class="label" style="margin-bottom:6px"><b>Words for this movement</b> <span id="vocalState" class="hint">vocals on</span></div>
+        <div class="lyrics" id="lyrics">The room writes the verse. A line you type becomes the hook.</div>
       </div>
     </section>
 

@@ -59,6 +59,7 @@ def save_movement(index: int, seg_summary: dict, pcm: bytes, state: dict) -> dic
         "index": index,
         "seconds": round(samples.size / 2 / 48000, 2),
         "caption": seg_summary["caption"],
+        "lyrics": seg_summary.get("lyrics", ""),
         "bpm": seg_summary["bpm"],
         "key": seg_summary["key"],
         "seed": seg_summary["seed"],

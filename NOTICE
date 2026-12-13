@@ -1,0 +1,16 @@
+ACE Live
+Copyright 2026 lc
+
+This product includes software developed by third parties:
+
+ACE Music V1 Flash (https://github.com/ACE-Music/ACE-Music-V1-Flash)
+Copyright ACE Music. Licensed under the Apache License, Version 2.0.
+Run as a separate local service on port 23765; not vendored in this repository.
+
+MediaPipe (https://github.com/google-ai-edge/mediapipe)
+Copyright Google LLC. Licensed under the Apache License, Version 2.0.
+The face landmarker task, the vision wasm runtime and the JavaScript bundle
+under web/vendor/mediapipe/ are redistributed unmodified from
+@mediapipe/tasks-vision 1.4.0.
+
+The Apache License, Version 2.0 text is in LICENSE.

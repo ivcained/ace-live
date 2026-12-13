@@ -14,6 +14,7 @@ import pads as P
 import record
 from ace import SAMPLE_RATE, AceClient, Segment
 from director import Director
+from lyricist import VOICE, Lyricist
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(os.path.dirname(HERE), "web")
@@ -26,6 +27,7 @@ PREBUFFER = float(os.environ.get("PREBUFFER_SECONDS", 6))
 STEPS = int(os.environ.get("DIT_STEPS", 4))
 ABC = os.environ.get("ABC_SCORE", "0") == "1"
 LEAD = float(os.environ.get("LEAD_SECONDS", 26))  # aim for the next movement this early
+VOCALS = os.environ.get("VOCALS", "1") == "1"
 
 app = FastAPI()
 
@@ -41,10 +43,12 @@ async def no_store(request, call_next):
 ace = AceClient()
 
 director = Director(segment_seconds=DURATION)
+lyricist = Lyricist()
 clients: set[WebSocket] = set()
 
 runtime = {
     "playing": False,
+    "vocals": VOCALS,
     "segments": [],
     "current": None,
     "render_ratio": None,
@@ -81,6 +85,7 @@ async def status_loop() -> None:
             "type": "state",
             "engine": why,
             "playing": runtime["playing"],
+            "vocals": runtime["vocals"],
             "director": director.snapshot(),
             "segments": [s.summary() for s in runtime["segments"][-4:]],
             "movement_seconds": director.segment_seconds,
@@ -188,9 +193,14 @@ async def segment_loop() -> None:
             continue
 
         state = director.roll()
-        caption = director.caption()
+        snap = director.snapshot()
+        # a song with words needs the caption to ask for a singer, or the engine
+        # writes the same arrangement as an instrumental
+        caption = director.caption(extra=VOICE if runtime["vocals"] else "instrumental, no vocals")
+        lyrics = lyricist.write(snap, snap["features"], caption) if runtime["vocals"] else ""
         body = {
             "caption": caption,
+            "lyrics": lyrics,
             "duration": director.segment_seconds,
             "bpm": state["bpm"],
             "keyscale": state["key"],
@@ -209,7 +219,7 @@ async def segment_loop() -> None:
             continue
 
         seg = Segment(sid=j["id"], caption=caption, bpm=state["bpm"], key=state["key"],
-                      seed=state["seed"], duration=director.segment_seconds)
+                      seed=state["seed"], duration=director.segment_seconds, lyrics=lyrics)
         runtime["current"] = seg
         runtime["segments"].append(seg)
         runtime["segments"] = runtime["segments"][-8:]
@@ -218,6 +228,7 @@ async def segment_loop() -> None:
             "type": "movement_queued",
             "segment": seg.summary(),
             "caption": caption,
+            "lyrics": lyrics,
             "bpm": state["bpm"],
             "key": state["key"],
         })
@@ -233,7 +244,7 @@ def get_pads():
 def health():
     ok, why = ace.ready()
     return {"engine": why, "ok": ok, "playing": runtime["playing"], "duration": DURATION,
-            "steps": STEPS, "abc": ABC}
+            "steps": STEPS, "abc": ABC, "vocals": VOCALS}
 
 
 @app.websocket("/ws")
@@ -255,6 +266,8 @@ async def ws(sock: WebSocket):
                 director.text = m.get("value", "")
             elif t == "lock":
                 director.lock = bool(m.get("value"))
+            elif t == "vocals":
+                runtime["vocals"] = bool(m.get("value"))
             elif t == "play":
                 runtime["playing"] = True
                 director.last_roll = 0
