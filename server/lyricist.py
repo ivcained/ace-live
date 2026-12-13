@@ -340,6 +340,8 @@ class Lyricist:
             f"{'someone present' if p['company'] == 'together' else 'alone'}.\n"
             f"Subject: {_subject(state, p)}"
             + (f"\nThe person on camera is called {name}." if name else "")
+            + (f"\nTheir recent posts, for tone and subject:\n{state['history']}"
+               if state.get("history") else "")
         )
         body = json.dumps({
             "model": self.model,

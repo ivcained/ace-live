@@ -5,13 +5,17 @@ import json
 import os
 import time
 
+import httpx
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 import pads as P
+import payments as pay
 import record
+import musical as M
 from ace import SAMPLE_RATE, AceClient, Segment
 from director import Director
 from lyricist import MUSICAL_VOICE, VOICE, Lyricist
@@ -31,6 +35,15 @@ VOCALS = os.environ.get("VOCALS", "1") == "1"
 MODE = os.environ.get("LYRIC_MODE", "song")  # song | musical
 
 app = FastAPI()
+
+# the miniapp runs on its own domain and posts here; only the job endpoints are
+# opened up, and nothing behind them is private
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 
 @app.middleware("http")
@@ -297,6 +310,48 @@ def get_sessions():
     return {"sessions": record.recent()}
 
 
+@app.post("/api/musical")
+async def start_musical(req: dict):
+    """One moment, one song. Returns a job; poll it for the lyric sheet and audio."""
+    if pay.enabled():
+        order = pay.ORDERS.get(req.get("order") or "")
+        if not order:
+            o = pay.new_order()
+            return JSONResponse({"error": "payment required", "order": o["id"],
+                                 "price_usd": o["price_usd"], "pay_to": o["pay_to"],
+                                 "usdc": o["usdc"], "chain": o["chain"]}, status_code=402)
+        if pay.verify(order)["status"] != "paid":
+            return JSONResponse({"error": "not paid yet", "order": order["id"],
+                                 "price_usd": order["price_usd"], "pay_to": order["pay_to"]},
+                                status_code=402)
+    job = M.new_job()
+    asyncio.create_task(M.render(ace, job["id"], req, DURATION, STEPS))
+    return {"id": job["id"], "status": job["status"]}
+
+
+@app.get("/api/casts")
+async def get_casts(fid: int, limit: int = 8):
+    """Recent casts, for the words. Read-only, public data, proxied so the
+    miniapp does not need its own Farcaster credentials."""
+    try:
+        async with httpx.AsyncClient(timeout=15) as c:
+            r = await c.get("https://api.warpcast.com/v2/casts",
+                            params={"fid": fid, "limit": min(limit, 20)})
+            r.raise_for_status()
+            casts = r.json().get("result", {}).get("casts", [])
+        return {"casts": [(c.get("text") or "")[:400] for c in casts if c.get("text")]}
+    except Exception as e:
+        return JSONResponse({"casts": [], "error": str(e)}, status_code=200)
+
+
+@app.get("/api/musical/{jid}")
+def get_musical(jid: str):
+    job = M.JOBS.get(jid)
+    if not job:
+        return JSONResponse({"error": "no such job"}, status_code=404)
+    return job
+
+
 @app.get("/")
 def index():
     return FileResponse(os.path.join(WEB, "index.html"))
@@ -304,6 +359,8 @@ def index():
 
 os.makedirs(record.ROOT, exist_ok=True)
 app.mount("/audio", StaticFiles(directory=record.ROOT), name="audio")
+app.mount("/miniapp", StaticFiles(directory=os.path.join(os.path.dirname(HERE), "miniapp"),
+                                  html=True), name="miniapp")
 app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
 
 

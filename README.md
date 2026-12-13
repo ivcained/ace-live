@@ -94,6 +94,27 @@ a beat. The camera shapes the next movement; the player crossfades into it. When
 the engine falls behind, a key-locked drone holds the gap so it reads as a rest,
 not a dropout.
 
+## Musical mode
+
+The transport has two lyric modes. **Song** writes a verse and a chorus about the
+room. **Musical** writes sung dialogue: the verse describes the moment as it is
+being filmed, in present tense, third person, with a stage direction in the bridge,
+and the caption asks for a cast-album arrangement instead of a band.
+
+```
+[Verse]
+The clock above the door has stopped being useful
+There is a coat on the chair that means someone stayed
+Nobody moves and the moment gets bigger
+ivc is in the frame and the frame is a stage
+
+[Chorus]
+And the scene goes on, and the scene is the song
+```
+
+Every line is chosen from what is measured: a dark room gets the dark lines, a
+warm one gets the warm ones, and the fourth line is the state of the moment itself.
+
 ## Vocals
 ACE takes `lyrics` with `[Verse]` and `[Chorus]` tags, so a movement can have a
 singer. `server/lyricist.py` writes the words from the same state that writes the
