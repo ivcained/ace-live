@@ -23,12 +23,14 @@ from lyricist import MUSICAL_VOICE, VOICE, Lyricist
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(os.path.dirname(HERE), "web")
 
-# This chip renders audio at roughly 1x realtime and needs ~20 s before the first
-# window exists, so the unit is a movement, not a beat. These are the knobs that
-# were measured on an M5 Air: abc off and 4 diffusion steps are what make it keep up.
+# This chip renders a movement faster than it plays when nothing else is loading
+# the machine: 60 s of song in 27 s at 4 steps, 37 s at 8, 60 s at 16. Those
+# numbers were taken idle; under load the same run measured 0.5x, which is why an
+# earlier version of this app settled for 4 steps. 8 is the better default: it
+# sounds materially better and still finishes ahead of the player.
 DURATION = float(os.environ.get("MOVEMENT_SECONDS", 60))
 PREBUFFER = float(os.environ.get("PREBUFFER_SECONDS", 6))
-STEPS = int(os.environ.get("DIT_STEPS", 4))
+STEPS = int(os.environ.get("DIT_STEPS", 8))
 ABC = os.environ.get("ABC_SCORE", "0") == "1"
 LEAD = float(os.environ.get("LEAD_SECONDS", 26))  # aim for the next movement this early
 VOCALS = os.environ.get("VOCALS", "1") == "1"

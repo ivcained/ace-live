@@ -76,23 +76,25 @@ about 70 s to load 10 GB of weights the first time. The first movement takes abo
 
 ## What this machine can actually do (measured, M5 Air 24 GB)
 
-| | |
-| --- | --- |
-| First audio of a movement | 22-31 s |
-| 45 s movement, end to end | ~31 s wall, keeps ahead of playback |
-| 60 s movement, instrumental | ~35-60 s wall, drifts when the chip throttles |
-| Full-quality settings (16 steps, score first, staged) | 127 s wall for 60 s, first audio at 71 s |
+These were taken with the machine otherwise idle. The engine is a GPU hog: if
+anything else is rendering, every number here gets several times worse. The first
+version of this app was tuned under exactly that load and concluded the chip could
+not keep up at all.
 
-So: not realtime, and no config makes it realtime on this chip. ACE itself flags
-the hardware as "audio models render a window more slowly than it plays" and
-switches to *staged* mode, which writes the whole song before any audio exists.
-Unstaged, with the score stage off and 4 diffusion steps, it keeps up with
-playback. That is what this app runs.
+| Setting | 60 s movement | First audio | Real time |
+| --- | --- | --- | --- |
+| 4 steps | 27.4 s | 10.6 s | 2.19x |
+| **8 steps (default)** | 37.1 s | 14.4 s | 1.62x |
+| 16 steps | 60.0 s | 22.8 s | 1.00x, no margin |
+| 8 steps + `ABC_SCORE=1` | 20.9 s for 30 s | 16.6 s | 1.44x |
 
-The consequence for the design: the unit is a **movement** of about a minute, not
-a beat. The camera shapes the next movement; the player crossfades into it. When
-the engine falls behind, a key-locked drone holds the gap so it reads as a rest,
-not a dropout.
+Vocals cost nothing measurable at 4 and 8 steps: the same caption with and
+without a lyric sheet both came back at 2.19x. It was the diffusion steps and the
+machine's load that cost time, not the singer.
+
+At the default the engine finishes a movement with about 40% of its length to
+spare, so the player never starves and a key-locked drone is only a safety net,
+not part of the sound.
 
 ## Musical mode
 
@@ -175,7 +177,7 @@ Environment variables, set before `./run.sh`:
 | --- | --- | --- |
 | `MOVEMENT_SECONDS` | 60 | length of one movement |
 | `VOCALS` | 1 | `0` for instrumental only |
-| `DIT_STEPS` | 4 | 8 sounds better and is slower, 16 is the full recipe and drifts |
+| `DIT_STEPS` | 8 | 4 is fastest, 16 is the full recipe and has no time margin |
 | `ABC_SCORE` | 0 | `1` writes an ABC score first: more structure, about 12 s slower |
 | `PREBUFFER_SECONDS` | 6 | how much of a movement to hold before starting to play |
 | `LEAD_SECONDS` | 26 | how early to start the next movement before the current runs out |
