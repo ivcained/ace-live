@@ -647,6 +647,19 @@ $('vocalBtn').onclick = () => {
   send({ type: 'vocals', value: on });
 };
 
+for (const b of document.querySelectorAll('.mode')) {
+  b.onclick = () => {
+    const mode = b.dataset.mode;
+    for (const o of document.querySelectorAll('.mode')) {
+      o.setAttribute('aria-pressed', String(o.dataset.mode === mode));
+    }
+    $('modeHint').textContent = mode === 'musical'
+      ? 'sung dialogue: the verse describes this room, right now'
+      : 'verse and chorus about the room';
+    send({ type: 'mode', value: mode });
+  };
+}
+
 let textTimer = null;
 $('textInput').oninput = (e) => {
   clearTimeout(textTimer);

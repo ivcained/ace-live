@@ -95,7 +95,6 @@ the engine falls behind, a key-locked drone holds the gap so it reads as a rest,
 not a dropout.
 
 ## Vocals
-
 ACE takes `lyrics` with `[Verse]` and `[Chorus]` tags, so a movement can have a
 singer. `server/lyricist.py` writes the words from the same state that writes the
 caption: brightness, colour temperature, movement, whether someone is in frame,

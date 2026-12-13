@@ -15,6 +15,10 @@
     <div class="spacer"></div>
     <div class="transport">
       <button class="btn" id="lockBtn" aria-pressed="false">Lock pads</button>
+      <div class="modes" role="group" aria-label="Lyric mode">
+        <button class="btn mode" data-mode="song" aria-pressed="true">Song</button>
+        <button class="btn mode" data-mode="musical" aria-pressed="false">Musical</button>
+      </div>
       <button class="btn" id="vocalBtn" aria-pressed="true" title="Sing lyrics or stay instrumental">Vocals</button>
       <button class="btn record" id="playBtn">Start</button>
     </div>
@@ -52,6 +56,7 @@
 
       <div class="readout words" id="wordsHost">
         <div class="label" style="margin-bottom:6px"><b>Words for this movement</b> <span id="vocalState" class="hint">vocals on</span></div>
+        <div class="spill" id="modeHint">verse and chorus about the room</div>
         <div class="lyrics" id="lyrics">The room writes the verse. A line you type becomes the hook.</div>
       </div>
     </section>

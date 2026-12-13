@@ -440,6 +440,17 @@ button, input { font: inherit; color: inherit; }
 }
 
 .readout.words { margin-top: 12px; }
+.modes { display: inline-flex; gap: 0; }
+.modes .btn { border-radius: 0; border-right-width: 0; }
+.modes .btn:first-child { border-radius: 4px 0 0 4px; }
+.modes .btn:last-child { border-radius: 0 4px 4px 0; border-right-width: 1px; }
+.modes .btn[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); }
+.spill {
+  font-size: 10px;
+  color: var(--dim-2);
+  margin: -2px 0 6px;
+  font-family: var(--mono);
+}
 .readout .label .hint {
   font-family: var(--mono);
   font-size: 9.5px;

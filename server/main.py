@@ -14,7 +14,7 @@ import pads as P
 import record
 from ace import SAMPLE_RATE, AceClient, Segment
 from director import Director
-from lyricist import VOICE, Lyricist
+from lyricist import MUSICAL_VOICE, VOICE, Lyricist
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(os.path.dirname(HERE), "web")
@@ -28,6 +28,7 @@ STEPS = int(os.environ.get("DIT_STEPS", 4))
 ABC = os.environ.get("ABC_SCORE", "0") == "1"
 LEAD = float(os.environ.get("LEAD_SECONDS", 26))  # aim for the next movement this early
 VOCALS = os.environ.get("VOCALS", "1") == "1"
+MODE = os.environ.get("LYRIC_MODE", "song")  # song | musical
 
 app = FastAPI()
 
@@ -49,6 +50,7 @@ clients: set[WebSocket] = set()
 runtime = {
     "playing": False,
     "vocals": VOCALS,
+    "mode": MODE,
     "segments": [],
     "current": None,
     "render_ratio": None,
@@ -86,6 +88,7 @@ async def status_loop() -> None:
             "engine": why,
             "playing": runtime["playing"],
             "vocals": runtime["vocals"],
+            "mode": runtime["mode"],
             "director": director.snapshot(),
             "segments": [s.summary() for s in runtime["segments"][-4:]],
             "movement_seconds": director.segment_seconds,
@@ -196,8 +199,11 @@ async def segment_loop() -> None:
         snap = director.snapshot()
         # a song with words needs the caption to ask for a singer, or the engine
         # writes the same arrangement as an instrumental
-        caption = director.caption(extra=VOICE if runtime["vocals"] else "instrumental, no vocals")
-        lyrics = lyricist.write(snap, snap["features"], caption) if runtime["vocals"] else ""
+        musical = runtime["mode"] == "musical"
+        voice = (MUSICAL_VOICE + ", " + VOICE) if musical else VOICE
+        caption = director.caption(extra=voice if runtime["vocals"] else "instrumental, no vocals")
+        lyrics = (lyricist.write(snap, snap["features"], caption, mode=runtime["mode"])
+                  if runtime["vocals"] else "")
         body = {
             "caption": caption,
             "lyrics": lyrics,
@@ -268,6 +274,8 @@ async def ws(sock: WebSocket):
                 director.lock = bool(m.get("value"))
             elif t == "vocals":
                 runtime["vocals"] = bool(m.get("value"))
+            elif t == "mode":
+                runtime["mode"] = m.get("value") if m.get("value") in ("song", "musical") else "song"
             elif t == "play":
                 runtime["playing"] = True
                 director.last_roll = 0

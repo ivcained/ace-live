@@ -111,6 +111,78 @@ CLOSERS = [
 
 VOICE = "intimate close-mic lead vocal, breathy, sung in english, clear diction"
 
+# Musical mode: the verse describes the room as it is right now, in present tense,
+# the way a character sings about the moment they are standing in. Third person,
+# short lines, no abstractions: the camera is the stage direction.
+STAGE = {
+    "dark": [
+        "The lights are down and nobody is leaving",
+        "She is standing where the hallway ends",
+        "The whole room is holding its breath",
+        "Somebody's jacket on the floor, nobody claims it",
+        "The clock above the door has stopped being useful",
+        "Everyone is waiting for the one who is late",
+    ],
+    "bright": [
+        "Sun through the high windows, dust in the air",
+        "Everybody talking and nobody listening",
+        "The bell has gone and no one has moved",
+        "He walks in and the light changes",
+        "Four walls, a floor, and a reason to be here",
+        "The afternoon is loud and nobody minds",
+    ],
+    "warm": [
+        "Somebody laughs and the whole room warms up",
+        "Her hands are shaking and she does not hide it",
+        "There is a coat on the chair that means someone stayed",
+        "Two of them talking like the hallway is empty",
+        "The room leans in, and the room is not subtle",
+    ],
+    "cold": [
+        "Everything here is chrome and fluorescent",
+        "Nobody touches, everybody looks",
+        "The corridor is honest and the corridor is cold",
+        "A phone lights up in a pocket and dies",
+        "The air is doing all the talking",
+    ],
+    "still": [
+        "Nobody moves and the moment gets bigger",
+        "Hold it, hold it, nobody breathe",
+        "The scene is standing perfectly still",
+        "This is the second before everything",
+    ],
+    "moving": [
+        "They are moving now, all of them at once",
+        "Feet on the floor, the floor is keeping time",
+        "Somebody turns and the whole scene turns",
+        "It starts in the shoulders and it does not stop",
+    ],
+    "alone": [
+        "One person in a room built for thirty",
+        "He is the only one here and he is enough",
+        "The empty seats are part of the scene",
+    ],
+    "together": [
+        "Two of them, and the rest of the room is spare",
+        "They are close enough to be a chorus",
+        "She looks up and he is already looking",
+    ],
+}
+
+BEATS = [
+    "This is the part where it happens",
+    "Right here, right now, this is the song",
+    "Say it out loud, say it in front of everyone",
+    "Nobody planned this and everybody is in it",
+    "Hold the note, hold the whole room with it",
+    "And the scene goes on, and the scene is the song",
+]
+
+MUSICAL_VOICE = (
+    "musical theatre cast album, sung dialogue through-composed, "
+    "piano and strings, small orchestra, stage reverb"
+)
+
 
 def palette(f: dict) -> dict[str, str]:
     """Turn six numbers into the two or three words the words are drawn from."""
@@ -141,6 +213,14 @@ def _subject(state: dict, p: dict) -> str:
     }.get((p["light"], p["heat"]), "quiet")
 
 
+def _similar(a: str, b: str) -> bool:
+    """Do two lines share a real word? Compared on five-letter stems, ignoring
+    the small words that carry no image."""
+    def stems(s: str) -> set[str]:
+        return {w[:5] for w in s.replace(",", " ").replace(".", " ").split() if len(w) > 4}
+    return bool(stems(a) & stems(b))
+
+
 class Lyricist:
     def __init__(self) -> None:
         self.used: set[str] = set()
@@ -150,47 +230,86 @@ class Lyricist:
         self.last: str = ""
 
     # ---------------------------------------------------------------- public
-    def write(self, state: dict, features: dict, caption: str) -> str:
+    def write(self, state: dict, features: dict, caption: str, mode: str = "song",
+              name: str = "") -> str:
         """One movement's lyrics, with section tags the engine understands."""
         p = palette(features)
         rng = random.Random(state.get("seed", 0) * 31 + int(features.get("arousal", 0) * 100))
 
         if self.url:
             try:
-                text = self._from_model(state, features, p, caption)
+                text = self._from_model(state, features, p, caption, mode, name)
                 if text:
                     self.last = text
                     return text
             except Exception:
                 pass  # a model that is down must not stop the music
 
+        if mode == "musical":
+            text = self._scene(rng, state, features, p, name)
+        else:
+            text = self._song(rng, state, p)
+        self.last = text
+        return text
+
+    def _scene(self, rng: random.Random, state: dict, features: dict, p: dict,
+               name: str) -> str:
+        """Sung dialogue: the room, described out loud, as it is being filmed."""
+        cast = name or ("she" if p["company"] == "together" else "he")
+        label = name or cast.capitalize()
+        # one line each from light, temperature and pace; the fourth line is the
+        # state of the moment, so the verse never says the same thing twice
+        lines = self._pick(rng, [p["light"], p["heat"], p["pace"]], 3, BANK=STAGE)
+        if features.get("motion", 0) > 0.45:
+            state = "And it moves, it actually moves"
+        elif features.get("presence", 0) > 0.6:
+            state = f"{label} is in the frame and the frame is a stage"
+        else:
+            state = rng.choice(["And nobody is watching, which is the point",
+                                "And the room is the only witness"])
+        lines.append(state)
+        beat = rng.choice(BEATS)
+        beat2 = rng.choice([b for b in BEATS if b != beat])
+        text = (
+            "[Verse]\n" + "\n".join(lines) +
+            f"\n\n[Chorus]\n{beat}\n{beat}\n{beat2}" +
+            f"\n\n[Bridge]\n(and {cast} says nothing, and nothing is a line)" +
+            f"\n\n[Outro]\n{beat}"
+        )
+        return text
+
+    def _song(self, rng: random.Random, state: dict, p: dict) -> str:
         subject = _subject(state, p)
         verse = self._pick(rng, [p["light"], p["heat"], p["pace"]], 4)
         hook = rng.choice(HOOKS).format(s=subject, S=subject.capitalize())
         close = rng.choice(CLOSERS)
         tag = "[Verse]\n" + "\n".join(verse)
         chorus = "[Chorus]\n" + "\n".join([hook, hook, f"{subject.capitalize()} {close}"])
-        text = f"{tag}\n\n{chorus}\n\n[Outro]\n{hook}"
-        self.last = text
-        return text
+        return f"{tag}\n\n{chorus}\n\n[Outro]\n{hook}"
 
-    def _pick(self, rng: random.Random, groups: list[str], n: int) -> list[str]:
+    def _pick(self, rng: random.Random, groups: list[str], n: int,
+              BANK: dict | None = None) -> list[str]:
         """Draw unused lines, preferring the room's actual palette."""
+        bank = BANK if BANK is not None else globals()["BANK"]
         pool: list[str] = []
         for g in groups:
-            pool.extend(BANK.get(g, []))
+            pool.extend(bank.get(g, []))
         fresh = [x for x in pool if x not in self.used]
         if len(fresh) < n:  # everything has been sung: start the bank again
             self.used.clear()
             fresh = pool
         # keep the palette order so the verse moves dark -> warm -> still
-        by_group = [[x for x in BANK.get(g, []) if x in fresh] for g in groups]
+        by_group = [[x for x in bank.get(g, []) if x in fresh] for g in groups]
         out: list[str] = []
         i = 0
         while len(out) < n and any(by_group):
             g = by_group[i % len(by_group)]
             if g:
-                out.append(g.pop(rng.randrange(len(g))))
+                cand = g.pop(rng.randrange(len(g)))
+                # two lines that say "hold" and "holding its breath" are one line:
+                # a verse must not repeat itself in different words
+                if not any(_similar(cand, prev) for prev in out):
+                    out.append(cand)
             i += 1
             if sum(len(x) for x in by_group) == 0:
                 break
@@ -198,17 +317,29 @@ class Lyricist:
         return out[:n]
 
     # ----------------------------------------------------------- optional LLM
-    def _from_model(self, state: dict, features: dict, p: dict, caption: str) -> str:
+    def _from_model(self, state: dict, features: dict, p: dict, caption: str,
+                    mode: str = "song", name: str = "") -> str:
+        if mode == "musical":
+            ask = (
+                "You write sung dialogue for a musical. The lyric describes the live "
+                "moment being filmed, in present tense, third person, so it plays as a "
+                "scene: short concrete lines, one stage direction in parentheses. Reply "
+                "with lyrics only using [Verse], [Chorus], [Bridge] tags, at most 12 lines."
+            )
+        else:
+            ask = (
+                "You write lyrics for a song. Reply with lyrics only, using [Verse], "
+                "[Chorus] section tags, no commentary, at most 10 short lines total, "
+                "concrete images, no rhyming dictionary cliches."
+            )
         prompt = (
-            "You write lyrics for a song. Reply with lyrics only, using [Verse], "
-            "[Chorus] section tags, no commentary, at most 10 short lines total, "
-            "concrete images, no rhyming dictionary cliches.\n\n"
+            f"{ask}\n\n"
             f"Song style: {caption}\n"
-            f"Room: {p['light']} light, {p['heat']} temperature, "
+            f"Room right now: {p['light']} light, {p['heat']} temperature, "
             f"{'still' if p['pace'] == 'still' else 'restless'}, "
             f"{'someone present' if p['company'] == 'together' else 'alone'}.\n"
-            f"Subject: {_subject(state, p)}\n"
-            "Write the verse about the room, the chorus about the subject."
+            f"Subject: {_subject(state, p)}"
+            + (f"\nThe person on camera is called {name}." if name else "")
         )
         body = json.dumps({
             "model": self.model,
