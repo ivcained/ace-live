@@ -38,6 +38,16 @@ a beat. The camera shapes the next movement; the player crossfades into it. When
 the engine falls behind, a key-locked drone holds the gap so it reads as a rest,
 not a dropout.
 
+## Everything you hear is saved
+
+Each movement is written to `sessions/<date-time>/` as a 16-bit 48 kHz WAV the
+moment it finishes, named after its caption and tempo, with a `session.json`
+recording which pads were pressed and what the camera was doing. The **wav** link
+in the Movements list downloads it. This is the exact PCM the browser played, not
+a re-render, so the file and the performance are the same thing.
+
+Drop them into a DAW, cut the good 20 seconds, or keep the whole session folder.
+
 ## What each signal does
 
 | Camera | Musical result |
@@ -85,6 +95,7 @@ server/main.py      FastAPI: page, websocket, movement loop, PCM pump
 server/director.py  camera features + pads -> musical state -> caption
 server/pads.py      the vocabulary you click (one source of truth)
 server/ace.py       client for the acemusic HTTP API on :23765
+server/record.py    writes each movement to sessions/ as a WAV
 web/app.js          MediaPipe face landmarks -> 6 features, Web Audio scheduler
 web/style.css       the instrument surface
 ```
