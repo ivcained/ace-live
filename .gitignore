@@ -1,0 +1,8 @@
+.venv/
+sessions/
+__pycache__/
+*.pyc
+*.flac
+ui.png
+server.log
+install.log

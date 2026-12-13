@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACE Live</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="shell">
+  <header class="bar">
+    <div class="mark">ACE <span>LIVE</span></div>
+    <div class="pill" id="enginePill"><span class="dot" id="engineDot"></span><span id="engineText">checking engine</span></div>
+    <div class="pill" id="facePill"><span class="dot" id="faceDot"></span><span id="faceText">camera off</span></div>
+    <div class="spacer"></div>
+    <div class="transport">
+      <button class="btn" id="lockBtn" aria-pressed="false">Lock pads</button>
+      <button class="btn record" id="playBtn">Start</button>
+    </div>
+  </header>
+
+  <div class="cols">
+    <!-- ---------------------------------------------------- stage -->
+    <section class="col col-1">
+      <div class="label"><b>Camera</b><span id="fpsRead">0 fps</span></div>
+      <div class="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="nofeed" id="nofeed">
+          <strong id="cameraNote">Camera is off</strong>
+          <span>Press Start. Video never leaves this machine; only six numbers reach the model.</span>
+        </div>
+        <div class="stage-tag">
+          <span id="tagMotion">motion 0.00</span>
+          <span id="tagLight">light 0.00</span>
+        </div>
+      </div>
+
+      <div class="meters">
+        <div class="meter"><div class="k">valence</div><div class="track centered"><div class="mid"></div><div class="fill" id="mValence"></div></div><div class="v" id="vValence">+0.00</div></div>
+        <div class="meter"><div class="k">arousal</div><div class="track"><div class="fill" id="mArousal"></div></div><div class="v" id="vArousal">0.00</div></div>
+        <div class="meter"><div class="k">motion</div><div class="track"><div class="fill" id="mMotion"></div></div><div class="v" id="vMotion">0.00</div></div>
+        <div class="meter"><div class="k">warmth</div><div class="track"><div class="fill" id="mWarmth"></div></div><div class="v" id="vWarmth">0.00</div></div>
+        <div class="meter"><div class="k">bright</div><div class="track"><div class="fill" id="mBright"></div></div><div class="v" id="vBright">0.00</div></div>
+      </div>
+
+      <div class="readout">
+        <div class="label" style="margin-bottom:6px"><b>What the model is being told</b></div>
+        <div class="txt" id="caption">Nothing yet. Press Start.</div>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------- pads -->
+    <section class="col col-2" id="padHost">
+      <div class="label"><b>Instrument</b> click to steer. Colour sets the key. Symbols set arrangement.</div>
+      <div id="groups"></div>
+      <div class="freeform">
+        <div class="label" style="margin:0"><b>Text</b> appended to the caption verbatim</div>
+        <input id="textInput" type="text" placeholder="e.g. brushed drums, rain on a window" autocomplete="off">
+      </div>
+      <div class="note">
+        Everything stacks. Camera drives tempo and energy; pads override mood, key and texture.
+        <code>space</code> starts and stops.
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------- state -->
+    <section class="col col-3">
+      <div class="label"><b>Conductor state</b></div>
+      <div class="state-grid">
+        <div class="cell"><div class="k">key</div><div class="v sig" id="sKey">-</div></div>
+        <div class="cell"><div class="k">tempo</div><div class="v" id="sBpm">-</div></div>
+        <div class="cell"><div class="k">segment</div><div class="v" id="sSeg">-</div></div>
+        <div class="cell"><div class="k">mode</div><div class="v" id="sMode" style="font-size:11px">-</div></div>
+        <div class="cell wide"><div class="k">clock</div><div class="v" id="sRatio" style="font-size:12px">-</div></div>
+      </div>
+
+      <div class="label" style="margin-top:14px"><b>Movements</b></div>
+      <div class="log" id="log"><div class="row"><span class="n">-</span><span class="s">waiting</span><span class="lat">-</span></div></div>
+
+      <div class="err" id="err"></div>
+
+      <div class="note">
+        Engine: <code>acemusic</code> on <code>127.0.0.1:23765</code>. One movement is a real
+        song of about a minute. This chip writes one in roughly the time it plays, so the
+        conductor works in movements, not beats.
+      </div>
+    </section>
+  </div>
+</div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
