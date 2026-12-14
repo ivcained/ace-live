@@ -15,8 +15,12 @@
     <div class="spacer"></div>
     <div class="transport">
       <button class="btn" id="lockBtn" aria-pressed="false">Lock pads</button>
+      <div class="modes" role="group" aria-label="Engine">
+        <button class="btn mode" data-engine="live" aria-pressed="true" title="MRT2: instrumental, changes as you move">Live</button>
+        <button class="btn mode" data-engine="song" aria-pressed="false" title="ACE: can sing a written line, renders a movement at a time">Song</button>
+      </div>
       <div class="modes" role="group" aria-label="Lyric mode">
-        <button class="btn mode" data-mode="song" aria-pressed="true">Song</button>
+        <button class="btn mode" data-mode="song" aria-pressed="true">Verse</button>
         <button class="btn mode" data-mode="musical" aria-pressed="false">Musical</button>
       </div>
       <button class="btn" id="vocalBtn" aria-pressed="true" title="Sing lyrics or stay instrumental">Vocals</button>

@@ -16,6 +16,7 @@ import pads as P
 import payments as pay
 import record
 import musical as M
+from live import Engine as LiveEngine
 from ace import SAMPLE_RATE, AceClient, Segment
 from director import Director
 from lyricist import MUSICAL_VOICE, VOICE, Lyricist
@@ -66,6 +67,7 @@ runtime = {
     "playing": False,
     "vocals": VOCALS,
     "mode": MODE,
+    "engine": os.environ.get("ENGINE", "song"),  # song = ACE, live = MRT2
     "segments": [],
     "current": None,
     "render_ratio": None,
@@ -73,6 +75,8 @@ runtime = {
     "total_segments": 0,
     "buffered": 0.0,
 }
+
+live = LiveEngine(director)
 
 
 async def broadcast(msg: dict) -> None:
@@ -100,15 +104,17 @@ async def status_loop() -> None:
             ace.wake()
         await broadcast({
             "type": "state",
-            "engine": why,
-            "playing": runtime["playing"],
+            "engine": runtime["engine"],
+            "song_engine": why,
+            "playing": runtime["playing"] or live.playing,
             "vocals": runtime["vocals"],
             "mode": runtime["mode"],
             "director": director.snapshot(),
             "segments": [s.summary() for s in runtime["segments"][-4:]],
             "movement_seconds": director.segment_seconds,
             "total_segments": runtime["total_segments"],
-            "error": runtime["last_error"],
+            "live": live.status(),
+            "error": runtime["last_error"] or live.last_error,
         })
 
 
@@ -187,7 +193,7 @@ async def pump(seg: Segment) -> None:
 
 async def segment_loop() -> None:
     while True:
-        if not runtime["playing"]:
+        if not runtime["playing"] or runtime["engine"] != "song":
             await asyncio.sleep(0.25)
             continue
 
@@ -264,8 +270,10 @@ def get_pads():
 @app.get("/api/health")
 def health():
     ok, why = ace.ready()
-    return {"engine": why, "ok": ok, "playing": runtime["playing"], "duration": DURATION,
-            "steps": STEPS, "abc": ABC, "vocals": VOCALS}
+    return {"ok": True, "engine": runtime["engine"],
+            "song": {"ready": ok, "why": why, "duration": DURATION, "steps": STEPS,
+                     "abc": ABC, "vocals": VOCALS, "mode": runtime["mode"]},
+            "live": live.status()}
 
 
 @app.websocket("/ws")
@@ -273,6 +281,22 @@ async def ws(sock: WebSocket):
     await sock.accept()
     clients.add(sock)
     await sock.send_text(json.dumps({"type": "pads", "data": P.all_pads()}))
+    live_task: asyncio.Task | None = None
+
+    async def _start_live(ws_sock: WebSocket) -> None:
+        """Load MRT2 if needed, then begin streaming audio on this socket."""
+        nonlocal live_task
+        await broadcast({"type": "engine_status", "data": {"engine": "live", "loading": True}})
+        ok, why = await live.start()
+        if not ok:
+            await ws_sock.send_text(json.dumps(
+                {"type": "engine_status", "data": {"engine": "live", "error": why}}))
+            return
+        live.playing = True
+        live.started_at = live.started_at or time.time()
+        await broadcast({"type": "engine_status", "data": live.status()})
+        if live_task is None or live_task.done():
+            live_task = asyncio.create_task(live.pump(ws_sock))
     try:
         while True:
             m = json.loads(await sock.receive_text())
@@ -291,12 +315,31 @@ async def ws(sock: WebSocket):
                 runtime["vocals"] = bool(m.get("value"))
             elif t == "mode":
                 runtime["mode"] = m.get("value") if m.get("value") in ("song", "musical") else "song"
+            elif t == "engine":
+                want = m.get("value")
+                if want in ("song", "live"):
+                    runtime["engine"] = want
+                    if want == "live":
+                        # starting a model load takes a second; do not block the socket
+                        asyncio.create_task(_start_live(sock))
+                    else:
+                        live.stop()
+                        if runtime["current"]:
+                            ace.stop(runtime["current"].sid)
+                        runtime["current"] = None
+                        runtime["playing"] = False
+                        await broadcast({"type": "engine", "data": {"engine": "song"}})
             elif t == "play":
-                runtime["playing"] = True
-                director.last_roll = 0
+                if runtime["engine"] == "live":
+                    await _start_live(sock)
+                else:
+                    runtime["playing"] = True
+                    director.last_roll = 0
             elif t == "stop":
                 runtime["playing"] = False
-                if runtime["current"]:
+                if runtime["engine"] == "live":
+                    live.stop()
+                elif runtime["current"]:
                     ace.stop(runtime["current"].sid)
                 director.last_roll = 0
     except WebSocketDisconnect:
@@ -304,6 +347,9 @@ async def ws(sock: WebSocket):
     except Exception:
         pass
     finally:
+        live.stop()
+        if live_task and not live_task.done():
+            live_task.cancel()
         clients.discard(sock)
 
 

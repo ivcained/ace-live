@@ -80,7 +80,10 @@ function onAudio(buf) {
   const f32 = new Float32Array(buf.byteLength / 4);
   const dv = new DataView(buf);
   for (let i = 0; i < f32.length; i++) f32[i] = dv.getFloat32(i * 4, true);
-  audio.queue.push({ data: f32, offset: 0, sid: audio.pendingSid });
+  // the live engine sends bare stereo frames with no segment of their own, so it
+  // gets one bus for the whole session and never crossfades into itself
+  const sid = audio.pendingSid || 'live';
+  audio.queue.push({ data: f32, offset: 0, sid });
   if (audio.ctx.state === 'suspended' && audio.playing) audio.ctx.resume();
 }
 
@@ -198,6 +201,7 @@ function setDrone(on, arousal) {
 }
 
 // -------------------------------------------------------------------- state
+let engine = 'live';                     // live = MRT2 stream, song = ACE movements
 let currentKey = 'C major';
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -488,6 +492,13 @@ function onMessage(m) {
     case 'pads': renderPads(m.data); break;
     case 'state': onState(m); break;
     case 'pcm': audio.pendingSid = m.sid; break;
+    case 'engine_status': {
+      if (m.data && m.data.error) {
+        $('engineText').textContent = 'MRT2: ' + m.data.error.slice(0, 40);
+        $('engineDot').className = 'dot warn';
+      }
+      break;
+    }
     case 'movement_queued': {
       currentKey = m.key || currentKey;
       tuneDrone(currentKey);
@@ -560,8 +571,19 @@ function upsertRow(seg, status, rank) {
 function onState(m) {
   const d = m.director;
   currentKey = d.key || currentKey;
-  $('engineText').textContent = m.engine === 'ready' ? 'engine ready' : `engine ${m.engine}`;
-  $('engineDot').className = 'dot ' + (m.engine === 'ready' ? 'on' : 'warn');
+  if (m.engine && m.engine !== engine) engine = m.engine;
+  for (const o of document.querySelectorAll('.mode[data-engine]')) {
+    o.setAttribute('aria-pressed', String(o.dataset.engine === engine));
+  }
+  const liveOk = m.live && m.live.ready;
+  const songOk = m.song_engine === 'ready';
+  if (engine === 'live') {
+    $('engineText').textContent = liveOk ? 'MRT2 live' : 'MRT2 off';
+    $('engineDot').className = 'dot ' + (liveOk ? 'on' : 'warn');
+  } else {
+    $('engineText').textContent = songOk ? 'ACE ready' : `ACE ${m.song_engine}`;
+    $('engineDot').className = 'dot ' + (songOk ? 'on' : 'warn');
+  }
   $('faceText').textContent = cameraOn
     ? (d.face ? 'face tracked' : 'no face · room mode')
     : 'camera off';
@@ -647,16 +669,35 @@ $('vocalBtn').onclick = () => {
   send({ type: 'vocals', value: on });
 };
 
-for (const b of document.querySelectorAll('.mode')) {
+for (const b of document.querySelectorAll('.mode[data-mode]')) {
   b.onclick = () => {
     const mode = b.dataset.mode;
-    for (const o of document.querySelectorAll('.mode')) {
+    for (const o of document.querySelectorAll('.mode[data-mode]')) {
       o.setAttribute('aria-pressed', String(o.dataset.mode === mode));
     }
     $('modeHint').textContent = mode === 'musical'
       ? 'sung dialogue: the verse describes this room, right now'
       : 'verse and chorus about the room';
     send({ type: 'mode', value: mode });
+  };
+}
+
+// The engine switch is not cosmetic: one streams and the other sings.
+for (const b of document.querySelectorAll('.mode[data-engine]')) {
+  b.onclick = () => {
+    const want = b.dataset.engine;
+    for (const o of document.querySelectorAll('.mode[data-engine]')) {
+      o.setAttribute('aria-pressed', String(o.dataset.engine === want));
+    }
+    engine = want;
+    if (want === 'live') {
+      $('vocalState').textContent = 'instrumental';
+      $('modeHint').textContent = 'instrumental: the room shapes the next half second';
+    } else {
+      $('vocalState').textContent = 'vocals on';
+      $('modeHint').textContent = 'sung: a movement takes about forty seconds to write';
+    }
+    send({ type: 'engine', value: want });
   };
 }
 
