@@ -595,7 +595,9 @@ function onState(m) {
     $('vocalBtn').setAttribute('aria-pressed', String(m.vocals));
     $('vocalState').textContent = m.vocals ? 'vocals on' : 'instrumental';
   }
-  $('sMode').textContent = m.playing ? (m.engine === 'ready' ? 'live' : 'waiting for engine') : 'stopped';
+  $('sMode').textContent = !m.playing ? 'stopped'
+    : engine === 'live' ? (liveOk ? 'live' : 'starting')
+    : (songOk ? 'rendering' : 'waiting for ACE');
   $('playBtn').textContent = m.playing ? 'Stop' : 'Start';
   $('playBtn').classList.toggle('stop', m.playing);
 

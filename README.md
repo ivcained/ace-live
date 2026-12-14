@@ -74,6 +74,35 @@ Open <http://127.0.0.1:7777>, press **Start**, allow the camera. The engine need
 about 70 s to load 10 GB of weights the first time. The first movement takes about
 22-31 s to write, then sound starts. `space` starts and stops.
 
+## Two engines
+
+There is a **Live / Song** switch in the transport, and it is the most important
+control in the app.
+
+| | Live (MRT2) | Song (ACE) |
+| --- | --- | --- |
+| First sound | 0.5 s | 10-15 s |
+| Throughput | 1.5-1.85x real time | 1.6x at 8 steps |
+| Camera moves it | next 480 ms chunk | next movement, ~40 s |
+| Sings words | no | **yes** |
+
+**Live is the instrument; Song is the song.** Live streams continuously and the
+room is audible almost immediately. Song renders a minute of music with real
+sung lyrics, so it works in movements. The transport starts on Live.
+
+Full detail, including the two traps that cost an hour each (pin `mlx==0.32.1`,
+and use `MagentaRT2Mlx` rather than `MagentaRT2Mlxfn` or you get noise): see
+[`docs/engines.md`](docs/engines.md).
+
+Live needs one extra install and a 443 MB model:
+
+```sh
+uv pip install "magenta-rt[mlx]==2.0.2" "mlx==0.32.1"
+mrt models init && mrt models download mrt2_small
+```
+
+Without them the app runs Song only and the Live side of the switch reports why.
+
 ## What this machine can actually do (measured, M5 Air 24 GB)
 
 These were taken with the machine otherwise idle. The engine is a GPU hog: if

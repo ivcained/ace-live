@@ -13,4 +13,15 @@ The face landmarker task, the vision wasm runtime and the JavaScript bundle
 under web/vendor/mediapipe/ are redistributed unmodified from
 @mediapipe/tasks-vision 1.4.0.
 
+Magenta RealTime 2 (https://github.com/magenta/magenta-realtime)
+Copyright Google LLC (Google DeepMind). Code licensed under the Apache License,
+Version 2.0; model weights licensed under Creative Commons Attribution 4.0
+International (CC-BY-4.0). Installed as the `magenta-rt` Python package and run
+locally; not vendored in this repository. The streaming interface and the idea of
+blending several style embeddings into one unit vector were read from
+https://github.com/YixiangSun/space-jam (Apache-2.0) and reimplemented in
+server/mrt.py; no source files were copied.
+
 The Apache License, Version 2.0 text is in LICENSE.
+The CC-BY-4.0 attribution for the model weights is the model card at
+https://huggingface.co/google/magenta-realtime-2
